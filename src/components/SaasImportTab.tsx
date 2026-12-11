@@ -5,11 +5,19 @@ import { Repeat, Upload, Sparkles, CalendarClock, Plus } from "lucide-react";
 import { DashboardData } from "@/types/spend";
 import { formatMoney } from "@/lib/finance";
 import { apiRequest } from "@/lib/apiClient";
-import { Card, SectionHeader, Input, Select, Button } from "./ui/Primitives";
+import {
+  Card,
+  SectionHeader,
+  Input,
+  Select,
+  Button,
+  EmptyState,
+} from "./ui/Primitives";
 
 interface SaasImportTabProps {
   data: DashboardData;
   onRefresh: () => void;
+  onNotify: (msg: string, tone?: "success" | "error") => void;
 }
 
 const SAMPLE_CSV = `date,vendor,description,amount,currency,fundingSource
@@ -18,7 +26,11 @@ const SAMPLE_CSV = `date,vendor,description,amount,currency,fundingSource
 2026-12-08,Uber Business,Airport cab for client meeting,1450,INR,REIMBURSABLE
 2026-12-07,Linear,Engineering sprint tracking,160,USD,COMPANY_MONEY`;
 
-export default function SaasImportTab({ data, onRefresh }: SaasImportTabProps) {
+export default function SaasImportTab({
+  data,
+  onRefresh,
+  onNotify,
+}: SaasImportTabProps) {
   const curr = data.company.baseCurrency;
 
   const [vendorName, setVendorName] = useState("");
@@ -35,27 +47,37 @@ export default function SaasImportTab({ data, onRefresh }: SaasImportTabProps) {
 
   const handleAddSub = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiRequest("/api/subscriptions", {
-      method: "POST",
-      body: {
-        vendorName,
-        amount: Number(amount),
-        currency: subCurrency,
-        billingCycle,
-        seatsCount: Number(seatsCount),
-      },
-    });
-    setVendorName("");
-    setAmount("");
-    onRefresh();
+    try {
+      await apiRequest("/api/subscriptions", {
+        method: "POST",
+        body: {
+          vendorName,
+          amount: Number(amount),
+          currency: subCurrency,
+          billingCycle,
+          seatsCount: Number(seatsCount),
+        },
+      });
+      setVendorName("");
+      setAmount("");
+      onNotify("SaaS subscription added");
+      onRefresh();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Failed", "error");
+    }
   };
 
   const handleToggleSub = async (id: string, status: string) => {
-    await apiRequest("/api/subscriptions", {
-      method: "PATCH",
-      body: { id, status },
-    });
-    onRefresh();
+    try {
+      await apiRequest("/api/subscriptions", {
+        method: "PATCH",
+        body: { id, status },
+      });
+      onNotify(`Subscription ${status.toLowerCase()}`);
+      onRefresh();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Failed", "error");
+    }
   };
 
   const handleCsvImport = async () => {
@@ -94,12 +116,14 @@ export default function SaasImportTab({ data, onRefresh }: SaasImportTabProps) {
         importedCount: number;
         flaggedCount: number;
       }>("/api/import-csv", { method: "POST", body: { rows } });
-      setImportStatus(
-        `Imported ${out.importedCount} transactions (${out.flaggedCount} flagged as potential duplicates).`
-      );
+      const msg = `Imported ${out.importedCount} transactions (${out.flaggedCount} flagged as potential duplicates).`;
+      setImportStatus(msg);
+      onNotify(msg);
       onRefresh();
     } catch (err) {
-      setImportStatus(err instanceof Error ? err.message : "Import failed");
+      const msg = err instanceof Error ? err.message : "Import failed";
+      setImportStatus(msg);
+      onNotify(msg, "error");
     } finally {
       setImporting(false);
     }
@@ -113,7 +137,7 @@ export default function SaasImportTab({ data, onRefresh }: SaasImportTabProps) {
         <SectionHeader
           title="SaaS & Recurring Spend Intelligence"
           subtitle={`Active SaaS Monthly Burn: ${formatMoney(data.metrics.activeSaasMonthly, curr)}/mo`}
-          icon={<Repeat className="w-4 h-4 text-indigo-400" />}
+          icon={<Repeat className="w-4 h-4 text-indigo-600" />}
           action={
             <form
               onSubmit={handleAddSub}
@@ -170,86 +194,95 @@ export default function SaasImportTab({ data, onRefresh }: SaasImportTabProps) {
           }
         />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {data.subscriptions.map((s) => {
-            const renewingSoon =
-              s.status === "ACTIVE" &&
-              new Date(s.nextRenewalDate).getTime() <= in14Days;
-            return (
-              <div
-                key={s.id}
-                className={`p-4 rounded-xl border ${
-                  renewingSoon
-                    ? "bg-amber-950/15 border-amber-500/30"
-                    : "bg-slate-900/60 border-slate-800/80"
-                }`}
-              >
-                <div className="flex justify-between items-start">
-                  <div>
-                    <div className="text-sm font-semibold text-white">
-                      {s.vendorName}
+        {data.subscriptions.length === 0 ? (
+          <EmptyState
+            icon={<Repeat className="w-5 h-5" />}
+            title="No SaaS subscriptions tracked yet"
+            description="Add your cloud, AI, CRM, and productivity tools above to monitor monthly recurring burn and renewal dates."
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {data.subscriptions.map((s) => {
+              const renewingSoon =
+                s.status === "ACTIVE" &&
+                new Date(s.nextRenewalDate).getTime() <= in14Days;
+              return (
+                <div
+                  key={s.id}
+                  className={`p-4 rounded-xl border ${
+                    renewingSoon
+                      ? "bg-amber-50/60 border-amber-200"
+                      : "bg-slate-50/80 border-slate-200/80"
+                  }`}
+                >
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {s.vendorName}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {s.seatsCount} seats · {s.billingCycle}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-400">
-                      {s.seatsCount} seats · {s.billingCycle}
+                    <div className="text-right tabular-nums">
+                      <div className="text-sm font-bold text-slate-900">
+                        {formatMoney(s.amount, s.currency)}
+                      </div>
+                      <span
+                        className={`text-[10px] font-semibold ${
+                          s.status === "ACTIVE"
+                            ? "text-emerald-700"
+                            : "text-slate-400"
+                        }`}
+                      >
+                        {s.status}
+                      </span>
                     </div>
                   </div>
-                  <div className="text-right tabular-nums">
-                    <div className="text-sm font-bold text-white">
-                      {formatMoney(s.amount, s.currency)}
-                    </div>
+
+                  <div className="mt-3 pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-[11px]">
                     <span
-                      className={`text-[10px] font-semibold ${
-                        s.status === "ACTIVE"
-                          ? "text-emerald-400"
+                      className={`flex items-center gap-1 ${
+                        renewingSoon
+                          ? "text-amber-700 font-medium"
                           : "text-slate-500"
                       }`}
                     >
-                      {s.status}
+                      <CalendarClock className="w-3.5 h-3.5" />
+                      Renews{" "}
+                      {new Date(s.nextRenewalDate).toLocaleDateString()}
                     </span>
+
+                    <button
+                      onClick={() =>
+                        handleToggleSub(
+                          s.id,
+                          s.status === "ACTIVE" ? "PAUSED" : "ACTIVE"
+                        )
+                      }
+                      className="text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                    >
+                      {s.status === "ACTIVE" ? "Pause" : "Resume"}
+                    </button>
                   </div>
                 </div>
-
-                <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
-                  <span
-                    className={`flex items-center gap-1 ${
-                      renewingSoon
-                        ? "text-amber-300 font-medium"
-                        : "text-slate-400"
-                    }`}
-                  >
-                    <CalendarClock className="w-3.5 h-3.5" />
-                    Renews {new Date(s.nextRenewalDate).toLocaleDateString()}
-                  </span>
-
-                  <button
-                    onClick={() =>
-                      handleToggleSub(
-                        s.id,
-                        s.status === "ACTIVE" ? "PAUSED" : "ACTIVE"
-                      )
-                    }
-                    className="text-slate-300 hover:text-white underline"
-                  >
-                    {s.status === "ACTIVE" ? "Pause" : "Resume"}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
 
       <Card className="space-y-4">
         <SectionHeader
           title="CSV Bank & Card Statement Importer"
           subtitle="Auto-categorizes vendors, computes GST, and flags duplicate charges within 72 hours."
-          icon={<Upload className="w-4 h-4 text-emerald-400" />}
+          icon={<Upload className="w-4 h-4 text-emerald-600" />}
           action={
             <Button
               type="button"
               variant="outline"
               onClick={() => setCsvText(SAMPLE_CSV)}
-              className="text-emerald-300 py-1.5"
+              className="text-emerald-700 py-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
               Load Sample Bank CSV
@@ -262,12 +295,14 @@ export default function SaasImportTab({ data, onRefresh }: SaasImportTabProps) {
           value={csvText}
           onChange={(e) => setCsvText(e.target.value)}
           placeholder="date,vendor,description,amount,currency,fundingSource"
-          className="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 font-mono text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+          className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           {importStatus ? (
-            <div className="text-xs text-emerald-300">{importStatus}</div>
+            <div className="text-xs text-emerald-700 font-medium">
+              {importStatus}
+            </div>
           ) : (
             <div className="text-xs text-slate-500">
               Columns:{" "}
