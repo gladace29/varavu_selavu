@@ -11,12 +11,14 @@ import {
   Building2,
 } from "lucide-react";
 import { DashboardData } from "@/types/spend";
+import { apiRequest } from "@/lib/apiClient";
 import AuthGate from "@/components/AuthGate";
 import OverviewTab from "@/components/OverviewTab";
 import ExpensesTab from "@/components/ExpensesTab";
 import TeamBudgetsTab from "@/components/TeamBudgetsTab";
 import SaasImportTab from "@/components/SaasImportTab";
 import LogExpenseModal from "@/components/LogExpenseModal";
+import { Button, Toast } from "@/components/ui/Primitives";
 
 type TabId = "overview" | "expenses" | "team" | "saas";
 
@@ -34,11 +36,27 @@ export default function HomePage() {
   const [demoUsers, setDemoUsers] = useState<DemoUser[]>([]);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
+  const [toast, setToast] = useState<{
+    message: string;
+    tone: "success" | "error";
+  } | null>(null);
+
+  const notify = useCallback(
+    (message: string, tone: "success" | "error" = "success") => {
+      setToast({ message, tone });
+      setTimeout(() => {
+        setToast((prev) => (prev?.message === message ? null : prev));
+      }, 3500);
+    },
+    []
+  );
 
   const loadApp = useCallback(async () => {
     try {
-      const meRes = await fetch("/api/auth/me", { cache: "no-store" });
-      const meData = await meRes.json();
+      const meData = await apiRequest<{
+        user: DashboardData["currentUser"] | null;
+        demoUsers?: DemoUser[];
+      }>("/api/auth/me");
 
       if (!meData.user) {
         setData(null);
@@ -47,11 +65,8 @@ export default function HomePage() {
         return;
       }
 
-      const dashRes = await fetch("/api/dashboard", { cache: "no-store" });
-      if (dashRes.ok) {
-        const dashData = (await dashRes.json()) as DashboardData;
-        setData(dashData);
-      }
+      const dashData = await apiRequest<DashboardData>("/api/dashboard");
+      setData(dashData);
     } catch (err) {
       console.error("Failed to load dashboard:", err);
     } finally {
@@ -64,33 +79,47 @@ export default function HomePage() {
   }, [loadApp]);
 
   const handleSwitchUser = async (userId: string) => {
-    await fetch("/api/auth/switch", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-    loadApp();
+    try {
+      await apiRequest("/api/auth/switch", {
+        method: "POST",
+        body: { userId },
+      });
+      notify("Switched active team member");
+      loadApp();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Switch failed", "error");
+    }
   };
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await apiRequest("/api/auth/logout", { method: "POST" });
     setData(null);
     loadApp();
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#090d16] flex items-center justify-center text-slate-400 text-sm">
-        Loading LedgerFlow OS...
+      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center text-slate-500 text-sm">
+        Loading Varavu Selavu...
       </div>
     );
   }
 
   if (!data) {
-    return <AuthGate demoUsers={demoUsers} onAuthenticated={loadApp} />;
+    return (
+      <>
+        <AuthGate demoUsers={demoUsers} onAuthenticated={loadApp} />
+        <Toast toast={toast} onDismiss={() => setToast(null)} />
+      </>
+    );
   }
 
-  const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode; badge?: number }> = [
+  const tabs: Array<{
+    id: TabId;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }> = [
     {
       id: "overview",
       label: "Command Center",
@@ -115,58 +144,60 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#090d16]/90 backdrop-blur border-b border-slate-800/80">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm sm:text-base text-white">
+                <span className="font-bold text-sm sm:text-base text-slate-900">
                   {data.company.name}
                 </span>
-                <span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-medium">
+                <span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold border border-slate-200">
                   {data.company.baseCurrency}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400">
-                LedgerFlow OS {data.company.gstNumber ? `· GSTIN: ${data.company.gstNumber}` : ""}
+              <div className="text-[11px] text-slate-500">
+                Varavu Selavu
+                {data.company.gstNumber
+                  ? ` · GSTIN: ${data.company.gstNumber}`
+                  : ""}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             {/* Active User / Director Switcher */}
-            <div className="hidden md:flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1">
-              <span className="text-[11px] text-slate-400">Acting as:</span>
-              <select
-                value={data.currentUser.id}
-                onChange={(e) => handleSwitchUser(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-emerald-300 focus:outline-none cursor-pointer"
-              >
-                {data.users.map((u) => (
-                  <option key={u.id} value={u.id} className="bg-slate-900 text-white">
-                    {u.name} ({u.role})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {data.users.length > 1 && (
+              <div className="hidden md:flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <span className="text-[11px] text-slate-500">Acting as:</span>
+                <select
+                  value={data.currentUser.id}
+                  onChange={(e) => handleSwitchUser(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-emerald-700 focus:outline-none cursor-pointer"
+                >
+                  {data.users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} ({u.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-            <button
-              onClick={() => setExpenseModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition shadow-lg shadow-emerald-500/10"
-            >
+            <Button onClick={() => setExpenseModalOpen(true)}>
               <Plus className="w-4 h-4" />
               Log Expense
-            </button>
+            </Button>
 
             <button
               onClick={handleLogout}
               title="Sign Out"
-              className="p-2 rounded-lg border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white transition"
+              className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-500 hover:text-slate-900 transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -181,16 +212,16 @@ export default function HomePage() {
               <button
                 key={t.id}
                 onClick={() => setActiveTab(t.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition whitespace-nowrap ${
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
                   active
-                    ? "border-emerald-500 text-emerald-400"
-                    : "border-transparent text-slate-400 hover:text-slate-200"
+                    ? "border-emerald-600 text-emerald-700"
+                    : "border-transparent text-slate-500 hover:text-slate-900"
                 }`}
               >
                 {t.icon}
                 {t.label}
                 {t.badge ? (
-                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px]">
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold">
                     {t.badge}
                   </span>
                 ) : null}
@@ -203,32 +234,50 @@ export default function HomePage() {
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
         {activeTab === "overview" && (
-          <OverviewTab data={data} onNavigate={setActiveTab} />
+          <OverviewTab
+            data={data}
+            onNavigate={setActiveTab}
+            onOpenNewExpense={() => setExpenseModalOpen(true)}
+          />
         )}
         {activeTab === "expenses" && (
           <ExpensesTab
             data={data}
             onRefresh={loadApp}
             onOpenNewExpense={() => setExpenseModalOpen(true)}
+            onNotify={notify}
           />
         )}
         {activeTab === "team" && (
-          <TeamBudgetsTab data={data} onRefresh={loadApp} />
+          <TeamBudgetsTab
+            data={data}
+            onRefresh={loadApp}
+            onNotify={notify}
+          />
         )}
         {activeTab === "saas" && (
-          <SaasImportTab data={data} onRefresh={loadApp} />
+          <SaasImportTab
+            data={data}
+            onRefresh={loadApp}
+            onNotify={notify}
+          />
         )}
       </main>
 
       <LogExpenseModal
         open={expenseModalOpen}
         onClose={() => setExpenseModalOpen(false)}
-        onCreated={loadApp}
+        onCreated={() => {
+          notify("Expense logged successfully");
+          loadApp();
+        }}
         currentUser={data.currentUser}
         users={data.users}
         budgets={data.budgets}
         defaultCurrency={data.company.baseCurrency}
       />
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

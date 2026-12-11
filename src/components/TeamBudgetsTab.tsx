@@ -19,16 +19,17 @@ import { ProgressBar } from "./ui/ProgressBar";
 interface TeamBudgetsTabProps {
   data: DashboardData;
   onRefresh: () => void;
+  onNotify: (msg: string, tone?: "success" | "error") => void;
 }
 
 export default function TeamBudgetsTab({
   data,
   onRefresh,
+  onNotify,
 }: TeamBudgetsTabProps) {
   const canManage = canManageCompany(data.currentUser.role);
   const curr = data.company.baseCurrency;
 
-  // Add User / Director form
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<
@@ -40,11 +41,9 @@ export default function TeamBudgetsTab({
   const [userMsg, setUserMsg] = useState("");
   const [userTone, setUserTone] = useState<"success" | "error">("success");
 
-  // Add Department Budget form
   const [deptName, setDeptName] = useState("");
   const [deptLimit, setDeptLimit] = useState("");
 
-  // Company Cash / Settings form
   const [cashBalance, setCashBalance] = useState(
     String(data.company.cashBalance)
   );
@@ -83,6 +82,7 @@ export default function TeamBudgetsTab({
       setEmail("");
       setUserTone("success");
       setUserMsg(`Added ${out.user.name} as ${out.user.role}`);
+      onNotify(`Added ${out.user.name} to company account`);
       onRefresh();
     } catch (err) {
       setUserTone("error");
@@ -92,43 +92,58 @@ export default function TeamBudgetsTab({
 
   const handleAddBudget = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiRequest("/api/budgets", {
-      method: "POST",
-      body: { name: deptName, monthlyLimit: Number(deptLimit) },
-    });
-    setDeptName("");
-    setDeptLimit("");
-    onRefresh();
+    try {
+      await apiRequest("/api/budgets", {
+        method: "POST",
+        body: { name: deptName, monthlyLimit: Number(deptLimit) },
+      });
+      setDeptName("");
+      setDeptLimit("");
+      onNotify("Department budget added");
+      onRefresh();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Failed", "error");
+    }
   };
 
   const handleUpdateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiRequest("/api/company", {
-      method: "PATCH",
-      body: {
-        cashBalance: Number(cashBalance),
-        monthlyRevenue: Number(monthlyRevenue),
-        baseCurrency,
-        gstNumber,
-      },
-    });
-    onRefresh();
+    try {
+      await apiRequest("/api/company", {
+        method: "PATCH",
+        body: {
+          cashBalance: Number(cashBalance),
+          monthlyRevenue: Number(monthlyRevenue),
+          baseCurrency,
+          gstNumber,
+        },
+      });
+      onNotify("Company financial settings saved");
+      onRefresh();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Failed", "error");
+    }
   };
 
   const handleAddInflow = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiRequest("/api/company", {
-      method: "POST",
-      body: {
-        type: inflowType,
-        description: inflowDesc,
-        amount: Number(inflowAmt),
-        currency: curr,
-      },
-    });
-    setInflowDesc("");
-    setInflowAmt("");
-    onRefresh();
+    try {
+      await apiRequest("/api/company", {
+        method: "POST",
+        body: {
+          type: inflowType,
+          description: inflowDesc,
+          amount: Number(inflowAmt),
+          currency: curr,
+        },
+      });
+      setInflowDesc("");
+      setInflowAmt("");
+      onNotify("Cash inflow recorded & balance updated");
+      onRefresh();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "Failed", "error");
+    }
   };
 
   return (
@@ -138,40 +153,40 @@ export default function TeamBudgetsTab({
           <SectionHeader
             title="Company Directors & Authorized Users"
             subtitle="Directors can log expenses from Company Money or Out-of-Pocket and approve team spend"
-            icon={<Shield className="w-4 h-4 text-emerald-400" />}
+            icon={<Shield className="w-4 h-4 text-emerald-600" />}
           />
 
           <div className="space-y-3">
             {data.directorSpendSummary.map((u) => (
               <div
                 key={u.id}
-                className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-900/60 border border-slate-800/80"
+                className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80"
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-white">
+                    <span className="text-sm font-semibold text-slate-900">
                       {u.name}
                     </span>
                     <RoleBadge role={u.role} />
                   </div>
-                  <div className="text-xs text-slate-400 mt-0.5">
+                  <div className="text-xs text-slate-500 mt-0.5">
                     {u.title} · {u.department} · {u.email}
                   </div>
                 </div>
 
                 <div className="text-right tabular-nums text-xs">
-                  <div className="text-slate-300">
+                  <div className="text-slate-600">
                     30d Spend:{" "}
-                    <span className="font-semibold text-white">
+                    <span className="font-semibold text-slate-900">
                       {formatMoney(u.total30d ?? 0, curr)}
                     </span>
                   </div>
-                  <div className="text-amber-400">
+                  <div className="text-amber-700 font-medium">
                     Reimbursable Owed:{" "}
                     {formatMoney(u.reimbursableOwed ?? 0, curr)}
                   </div>
                   {u.monthlySpendLimit && (
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-slate-400">
                       Limit: {formatMoney(u.monthlySpendLimit, curr)}/mo
                     </div>
                   )}
@@ -184,10 +199,10 @@ export default function TeamBudgetsTab({
         <Card>
           <SectionHeader
             title="Add Director or Team Member"
-            icon={<UserPlus className="w-4 h-4 text-emerald-400" />}
+            icon={<UserPlus className="w-4 h-4 text-emerald-600" />}
           />
           {!canManage ? (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Only Founders or Finance leads can add new users to the company
               account.
             </p>
@@ -250,7 +265,7 @@ export default function TeamBudgetsTab({
               <Button type="submit" className="w-full">
                 Add to Company Account
               </Button>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-400">
                 Default password for new members: <code>password123</code>
               </p>
             </form>
@@ -262,7 +277,7 @@ export default function TeamBudgetsTab({
         <SectionHeader
           title="Department & Cost-Center Budgets (30d)"
           subtitle="Real-time budget vs. actuals with threshold alerts"
-          icon={<Layers className="w-4 h-4 text-indigo-400" />}
+          icon={<Layers className="w-4 h-4 text-indigo-600" />}
           action={
             canManage ? (
               <form
@@ -303,26 +318,26 @@ export default function TeamBudgetsTab({
             return (
               <div
                 key={b.id}
-                className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2"
+                className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2"
               >
                 <div className="flex justify-between items-center">
-                  <span className="text-sm font-semibold text-white">
+                  <span className="text-sm font-semibold text-slate-900">
                     {b.name}
                   </span>
                   <span
                     className={`text-xs font-semibold tabular-nums ${
                       b.isOverBudget
-                        ? "text-rose-400"
+                        ? "text-rose-600"
                         : b.isOverThreshold
-                        ? "text-amber-400"
-                        : "text-emerald-400"
+                        ? "text-amber-600"
+                        : "text-emerald-600"
                     }`}
                   >
                     {Math.round(b.utilization * 100)}% used
                   </span>
                 </div>
                 <ProgressBar percent={b.utilization * 100} tone={tone} />
-                <div className="flex justify-between text-xs text-slate-400 tabular-nums">
+                <div className="flex justify-between text-xs text-slate-500 tabular-nums">
                   <span>Spent: {formatMoney(b.spent, curr)}</span>
                   <span>Limit: {formatMoney(b.monthlyLimit, curr)}</span>
                 </div>
@@ -338,11 +353,11 @@ export default function TeamBudgetsTab({
             <form onSubmit={handleUpdateCompany} className="space-y-3">
               <SectionHeader
                 title="Company Financial Settings"
-                icon={<Building2 className="w-4 h-4 text-emerald-400" />}
+                icon={<Building2 className="w-4 h-4 text-emerald-600" />}
               />
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
+                  <label className="block text-xs text-slate-500 mb-1">
                     Cash Balance ({curr})
                   </label>
                   <Input
@@ -353,7 +368,7 @@ export default function TeamBudgetsTab({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
+                  <label className="block text-xs text-slate-500 mb-1">
                     Monthly Revenue / MRR ({curr})
                   </label>
                   <Input
@@ -364,7 +379,7 @@ export default function TeamBudgetsTab({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
+                  <label className="block text-xs text-slate-500 mb-1">
                     Base Currency
                   </label>
                   <Select
@@ -378,7 +393,7 @@ export default function TeamBudgetsTab({
                   </Select>
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
+                  <label className="block text-xs text-slate-500 mb-1">
                     Company GSTIN / Tax ID
                   </label>
                   <Input
@@ -397,7 +412,7 @@ export default function TeamBudgetsTab({
               <SectionHeader
                 title="Record Cash Inflow (Funding / Revenue)"
                 subtitle="Adds directly to your Company Cash Balance and updates Runway."
-                icon={<DollarSign className="w-4 h-4 text-emerald-400" />}
+                icon={<DollarSign className="w-4 h-4 text-emerald-600" />}
               />
               <div className="grid grid-cols-3 gap-2">
                 <Select

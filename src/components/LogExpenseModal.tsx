@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, Building2, Wallet, Receipt } from "lucide-react";
 import { CompanyUser, DepartmentBudget } from "@/types/spend";
 import { EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/finance";
@@ -48,6 +48,15 @@ export default function LogExpenseModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -90,20 +99,20 @@ export default function LogExpenseModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-xl bg-[#0f1623] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/60">
           <div>
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-base font-semibold text-slate-900">
               Log Business Expense
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Mark whether this spend came from Company Money or Out-of-Pocket
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -116,7 +125,7 @@ export default function LogExpenseModal({
           <AlertBanner message={error} tone="error" />
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
               Funding Source (Who paid?)
             </label>
             <div className="grid grid-cols-2 gap-3">
@@ -126,17 +135,17 @@ export default function LogExpenseModal({
                   setFundingSource("COMPANY_MONEY");
                   setPaymentMethod(PAYMENT_METHODS[0]);
                 }}
-                className={`p-3 rounded-xl border text-left transition ${
+                className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                   fundingSource === "COMPANY_MONEY"
-                    ? "bg-emerald-500/10 border-emerald-500 text-white"
-                    : "bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-700"
+                    ? "bg-emerald-50 border-emerald-500 text-slate-900 ring-2 ring-emerald-500/15"
+                    : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
                 }`}
               >
-                <div className="flex items-center gap-2 font-semibold text-sm">
-                  <Building2 className="w-4 h-4 text-emerald-400" />
+                <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
+                  <Building2 className="w-4 h-4 text-emerald-600" />
                   Company Money
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-[11px] text-slate-500 mt-1">
                   Paid via Company Card, Bank, or Petty Cash. Deducts from cash
                   balance.
                 </p>
@@ -148,17 +157,17 @@ export default function LogExpenseModal({
                   setFundingSource("REIMBURSABLE");
                   setPaymentMethod("Personal Card / UPI");
                 }}
-                className={`p-3 rounded-xl border text-left transition ${
+                className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                   fundingSource === "REIMBURSABLE"
-                    ? "bg-amber-500/10 border-amber-500 text-white"
-                    : "bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-700"
+                    ? "bg-amber-50 border-amber-500 text-slate-900 ring-2 ring-amber-500/15"
+                    : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
                 }`}
               >
-                <div className="flex items-center gap-2 font-semibold text-sm">
-                  <Wallet className="w-4 h-4 text-amber-400" />
+                <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
+                  <Wallet className="w-4 h-4 text-amber-600" />
                   Out-of-Pocket
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-[11px] text-slate-500 mt-1">
                   Paid personally by Director/Member. Tracked as owed
                   reimbursement.
                 </p>
@@ -168,7 +177,7 @@ export default function LogExpenseModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 Vendor / Merchant
               </label>
               <Input
@@ -180,7 +189,7 @@ export default function LogExpenseModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 Spent By (Director / Member)
               </label>
               <Select
@@ -198,7 +207,7 @@ export default function LogExpenseModal({
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 Currency
               </label>
               <Select
@@ -210,7 +219,7 @@ export default function LogExpenseModal({
               </Select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 Amount
               </label>
               <Input
@@ -224,7 +233,7 @@ export default function LogExpenseModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 Date
               </label>
               <Input
@@ -237,7 +246,7 @@ export default function LogExpenseModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 Category
               </label>
               <Select
@@ -252,7 +261,7 @@ export default function LogExpenseModal({
               </Select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 Department / Cost Center
               </label>
               <Select
@@ -272,7 +281,7 @@ export default function LogExpenseModal({
           <div className="grid grid-cols-2 gap-3">
             {fundingSource === "COMPANY_MONEY" && (
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">
+                <label className="block text-xs font-medium text-slate-600 mb-1">
                   Company Payment Method
                 </label>
                 <Select
@@ -288,7 +297,7 @@ export default function LogExpenseModal({
               </div>
             )}
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
                 GST / Tax Input Credit (%)
               </label>
               <Select
@@ -304,12 +313,12 @@ export default function LogExpenseModal({
             </div>
             {fundingSource === "REIMBURSABLE" && (
               <div className="flex items-end pb-2">
-                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isTaxDeductible}
                     onChange={(e) => setIsTaxDeductible(e.target.checked)}
-                    className="rounded border-slate-700 bg-slate-900 text-emerald-500"
+                    className="rounded border-slate-300 text-emerald-600"
                   />
                   Tax-Deductible Business Expense
                 </label>
@@ -318,7 +327,7 @@ export default function LogExpenseModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-slate-600 mb-1">
               Description / Business Purpose
             </label>
             <Input
@@ -330,11 +339,11 @@ export default function LogExpenseModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-slate-600 mb-1">
               Receipt / Invoice Reference (Audit Trail)
             </label>
             <div className="relative">
-              <Receipt className="w-4 h-4 text-slate-500 absolute left-3 top-2" />
+              <Receipt className="w-4 h-4 text-slate-400 absolute left-3 top-2" />
               <Input
                 type="text"
                 placeholder="e.g. INV-2026-042.pdf or Drive link"
@@ -345,7 +354,7 @@ export default function LogExpenseModal({
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
