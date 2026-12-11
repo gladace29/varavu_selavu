@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id                   String             @id @default(cuid())
+  name                 String
+  baseCurrency         String             @default("INR")
+  exchangeRateUsdToInr Float              @default(84.5)
+  cashBalance          Float              @default(0)
+  monthlyRevenue       Float              @default(0)
+  gstNumber            String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  users             User[]
+  budgets           DepartmentBudget[]
+  subscriptions     SaasSubscription[]
+  expenses          Expense[]
+  cashTransactions  CashTransaction[]
+  auditLogs         AuditLog[]
+}
+
+model User {
+  id                String   @id @default(cuid())
+  companyId         String
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name              String
+  email             String   @unique
+  passwordHash      String
+  role              String   @default("DIRECTOR") // FOUNDER | DIRECTOR | FINANCE | EMPLOYEE
+  title             String   @default("Director")
+  department        String   @default("General")
+  monthlySpendLimit Float?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+
+  expensesSpent    Expense[] @relation("SpentBy")
+  expensesApproved Expense[] @relation("ApprovedBy")
+  auditLogs        AuditLog[]
+}
+
+model DepartmentBudget {
+  id             String   @id @default(cuid())
+  companyId      String
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name           String
+  monthlyLimit   Float
+  alertThreshold Float    @default(0.8)
+  createdAt      DateTime @default(now())
+
+  expenses      Expense[]
+  subscriptions SaasSubscription[]
+}
+
+model SaasSubscription {
+  id              String            @id @default(cuid())
+  companyId       String
+  company         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vendorName      String
+  category        String            @default("SaaS & Software")
+  departmentId    String?
+  department      DepartmentBudget? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  amount          Float
+  currency        String            @default("USD")
+  billingCycle    String            @default("MONTHLY") // MONTHLY | YEARLY
+  nextRenewalDate DateTime
+  seatsCount      Int               @default(1)
+  status          String            @default("ACTIVE") // ACTIVE | PAUSED | CANCELLED
+  notes           String?
+  createdAt       DateTime          @default(now())
+}
+
+model Expense {
+  id               String            @id @default(cuid())
+  companyId        String
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  spentByUserId    String
+  spentBy          User              @relation("SpentBy", fields: [spentByUserId], references: [id], onDelete: Cascade)
+  approvedByUserId String?
+  approvedBy       User?             @relation("ApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  departmentId     String?
+  department       DepartmentBudget? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  vendor          String
+  description     String
+  amount          Float
+  currency        String            @default("INR")
+  amountInBase    Float
+  fundingSource   String            @default("COMPANY_MONEY") // COMPANY_MONEY | REIMBURSABLE
+  paymentMethod   String            @default("Company Card")
+  category        String
+  status          String            @default("APPROVED") // PENDING | APPROVED | REIMBURSED | REJECTED
+  isTaxDeductible Boolean           @default(true)
+  gstRate         Float             @default(0)
+  gstAmount       Float             @default(0)
+  receiptRef      String?
+  isRecurring     Boolean           @default(false)
+  isDuplicateFlag Boolean           @default(false)
+  isAnomalyFlag   Boolean           @default(false)
+  anomalyReason   String?
+  expenseDate     DateTime          @default(now())
+  createdAt       DateTime          @default(now())
+}
+
+model CashTransaction {
+  id           String   @id @default(cuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  type         String   // REVENUE | FUNDING | ADJUSTMENT
+  description  String
+  amount       Float
+  currency     String   @default("INR")
+  amountInBase Float
+  date         DateTime @default(now())
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  actorUserId String?
+  actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  action      String
+  details     String
+  createdAt   DateTime @default(now())
+}

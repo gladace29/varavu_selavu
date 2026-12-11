@@ -1,0 +1,356 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  Search,
+  Download,
+  Check,
+  X,
+  Banknote,
+  AlertTriangle,
+  Trash2,
+} from "lucide-react";
+import { DashboardData } from "@/types/spend";
+import { formatMoney, canApproveExpenses } from "@/lib/finance";
+import { apiRequest } from "@/lib/apiClient";
+import { Card, Input, Select, Button } from "./ui/Primitives";
+import { FundingSourceBadge, StatusBadge } from "./ui/Badges";
+
+interface ExpensesTabProps {
+  data: DashboardData;
+  onRefresh: () => void;
+  onOpenNewExpense: () => void;
+}
+
+export default function ExpensesTab({
+  data,
+  onRefresh,
+  onOpenNewExpense,
+}: ExpensesTabProps) {
+  const [fundingFilter, setFundingFilter] = useState<
+    "ALL" | "COMPANY_MONEY" | "REIMBURSABLE"
+  >("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [userFilter, setUserFilter] = useState<string>("ALL");
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const canApprove = canApproveExpenses(data.currentUser.role);
+  const baseCurr = data.company.baseCurrency;
+
+  const filtered = data.expenses.filter((e) => {
+    if (fundingFilter !== "ALL" && e.fundingSource !== fundingFilter) return false;
+    if (statusFilter !== "ALL" && e.status !== statusFilter) return false;
+    if (userFilter !== "ALL" && e.spentByUserId !== userFilter) return false;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      if (
+        !e.vendor.toLowerCase().includes(q) &&
+        !e.description.toLowerCase().includes(q) &&
+        !e.category.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const handleAction = async (
+    id: string,
+    action: "APPROVE" | "REJECT" | "REIMBURSE" | "DISMISS_FLAG"
+  ) => {
+    setBusyId(id);
+    try {
+      await apiRequest(`/api/expenses/${id}`, {
+        method: "PATCH",
+        body: { action },
+      });
+      onRefresh();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setBusyId(id);
+    try {
+      await apiRequest(`/api/expenses/${id}`, { method: "DELETE" });
+      onRefresh();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const exportCsv = () => {
+    const headers = [
+      "Date",
+      "Vendor",
+      "Description",
+      "Spent By",
+      "Role",
+      "Funding Source",
+      "Payment Method",
+      "Category",
+      "Amount",
+      "Currency",
+      `Amount (${baseCurr})`,
+      "GST Rate %",
+      `GST Credit (${baseCurr})`,
+      "Status",
+      "Receipt",
+    ];
+    const rows = filtered.map((e) => [
+      new Date(e.expenseDate).toISOString().slice(0, 10),
+      `"${e.vendor.replace(/"/g, '""')}"`,
+      `"${e.description.replace(/"/g, '""')}"`,
+      `"${e.spentBy.name}"`,
+      e.spentBy.role,
+      e.fundingSource,
+      `"${e.paymentMethod}"`,
+      `"${e.category}"`,
+      e.amount,
+      e.currency,
+      e.amountInBase,
+      e.gstRate,
+      e.gstAmount,
+      e.status,
+      `"${e.receiptRef || "MISSING"}"`,
+    ]);
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${data.company.name.replace(/\s+/g, "_")}_Expenses.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2" />
+            <Input
+              type="text"
+              placeholder="Search vendor or category..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 w-52 py-1.5"
+            />
+          </div>
+
+          <Select
+            value={fundingFilter}
+            onChange={(e) =>
+              setFundingFilter(
+                e.target.value as "ALL" | "COMPANY_MONEY" | "REIMBURSABLE"
+              )
+            }
+            className="w-auto py-1.5"
+          >
+            <option value="ALL">All Funding Sources</option>
+            <option value="COMPANY_MONEY">Company Money Only</option>
+            <option value="REIMBURSABLE">Out-of-Pocket (Reimbursable)</option>
+          </Select>
+
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-auto py-1.5"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="PENDING">Pending Approval</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REIMBURSED">Reimbursed / Settled</option>
+            <option value="REJECTED">Rejected</option>
+          </Select>
+
+          <Select
+            value={userFilter}
+            onChange={(e) => setUserFilter(e.target.value)}
+            className="w-auto py-1.5"
+          >
+            <option value="ALL">All Directors &amp; Members</option>
+            {data.users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name} ({u.role})
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={exportCsv} className="py-1.5">
+            <Download className="w-3.5 h-3.5" />
+            Export Accountant CSV
+          </Button>
+          <Button onClick={onOpenNewExpense} className="py-1.5">
+            + Log Expense
+          </Button>
+        </div>
+      </Card>
+
+      <Card className="p-0 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-900/40">
+                <th className="py-3 px-4">Date &amp; Vendor</th>
+                <th className="py-3 px-4">Spent By</th>
+                <th className="py-3 px-4">Funding Source</th>
+                <th className="py-3 px-4">Category &amp; Dept</th>
+                <th className="py-3 px-4 text-right">Amount</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70 text-xs">
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-slate-500">
+                    No expenses match the selected filters.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((e) => (
+                  <tr key={e.id} className="hover:bg-slate-900/40 transition">
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-white">
+                          {e.vendor}
+                        </span>
+                        {(e.isAnomalyFlag || e.isDuplicateFlag) && (
+                          <span
+                            title={e.anomalyReason || "Flagged"}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 text-[10px] font-medium"
+                          >
+                            <AlertTriangle className="w-3 h-3" />
+                            {e.isDuplicateFlag ? "Duplicate?" : "Spike"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-slate-400 text-[11px] mt-0.5">
+                        {new Date(e.expenseDate).toLocaleDateString()} ·{" "}
+                        {e.description}
+                      </div>
+                      <span
+                        className={`text-[10px] ${
+                          e.receiptRef ? "text-slate-500" : "text-amber-400"
+                        }`}
+                      >
+                        {e.receiptRef
+                          ? `Receipt: ${e.receiptRef}`
+                          : "Missing receipt"}
+                      </span>
+                    </td>
+
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-slate-200">
+                        {e.spentBy.name}
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        {e.spentBy.role}
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-4">
+                      <FundingSourceBadge fundingSource={e.fundingSource} />
+                      <div className="text-[10px] text-slate-500 mt-1">
+                        {e.paymentMethod}
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-4">
+                      <div className="text-slate-200">{e.category}</div>
+                      <div className="text-[10px] text-slate-400">
+                        {e.department?.name || "General"}
+                        {e.gstAmount > 0 && ` · GST ${e.gstRate}%`}
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-4 text-right tabular-nums">
+                      <div className="font-semibold text-white">
+                        {formatMoney(e.amountInBase, baseCurr)}
+                      </div>
+                      {e.currency !== baseCurr && (
+                        <div className="text-[10px] text-slate-400">
+                          ({formatMoney(e.amount, e.currency)})
+                        </div>
+                      )}
+                    </td>
+
+                    <td className="py-3 px-4">
+                      <StatusBadge status={e.status} />
+                    </td>
+
+                    <td className="py-3 px-4 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        {canApprove && e.status === "PENDING" && (
+                          <>
+                            <button
+                              disabled={busyId === e.id}
+                              onClick={() => handleAction(e.id, "APPROVE")}
+                              title="Approve Expense"
+                              className="p-1.5 rounded bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              disabled={busyId === e.id}
+                              onClick={() => handleAction(e.id, "REJECT")}
+                              title="Reject Expense"
+                              className="p-1.5 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-400"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+
+                        {canApprove &&
+                          e.fundingSource === "REIMBURSABLE" &&
+                          (e.status === "APPROVED" ||
+                            e.status === "PENDING") && (
+                            <button
+                              disabled={busyId === e.id}
+                              onClick={() => handleAction(e.id, "REIMBURSE")}
+                              title="Settle Reimbursement (Pay Director from Company Cash)"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-300 text-[10px] font-semibold"
+                            >
+                              <Banknote className="w-3 h-3" />
+                              Settle
+                            </button>
+                          )}
+
+                        {(e.isAnomalyFlag || e.isDuplicateFlag) && (
+                          <button
+                            disabled={busyId === e.id}
+                            onClick={() => handleAction(e.id, "DISMISS_FLAG")}
+                            title="Dismiss Anomaly Flag"
+                            className="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]"
+                          >
+                            Clear Flag
+                          </button>
+                        )}
+
+                        <button
+                          disabled={busyId === e.id}
+                          onClick={() => handleDelete(e.id)}
+                          title="Delete Expense"
+                          className="p-1.5 rounded hover:bg-slate-800 text-slate-500 hover:text-rose-400"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
