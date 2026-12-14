@@ -282,7 +282,7 @@ export default function TeamBudgetsTab({
             canManage ? (
               <form
                 onSubmit={handleAddBudget}
-                className="flex items-center gap-2"
+                className="flex flex-wrap items-center gap-2 w-full sm:w-auto"
               >
                 <Input
                   type="text"
@@ -290,7 +290,7 @@ export default function TeamBudgetsTab({
                   placeholder="New Dept (e.g. AI R&D)"
                   value={deptName}
                   onChange={(e) => setDeptName(e.target.value)}
-                  className="w-40 py-1.5"
+                  className="w-full sm:w-40 py-1.5"
                 />
                 <Input
                   type="number"
@@ -298,9 +298,9 @@ export default function TeamBudgetsTab({
                   placeholder={`Limit (${curr})`}
                   value={deptLimit}
                   onChange={(e) => setDeptLimit(e.target.value)}
-                  className="w-32 py-1.5"
+                  className="w-full sm:w-32 py-1.5"
                 />
-                <Button type="submit" variant="indigo" className="py-1.5">
+                <Button type="submit" variant="indigo" className="w-full sm:w-auto py-1.5">
                   + Add Budget
                 </Button>
               </form>
@@ -414,7 +414,7 @@ export default function TeamBudgetsTab({
                 subtitle="Adds directly to your Company Cash Balance and updates Runway."
                 icon={<DollarSign className="w-4 h-4 text-emerald-600" />}
               />
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <Select
                   value={inflowType}
                   onChange={(e) =>

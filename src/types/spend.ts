@@ -75,6 +75,36 @@ export interface ExpenseItem {
   expenseDate: string;
 }
 
+export interface DebtRepaymentItem {
+  id: string;
+  debtId: string;
+  amount: number;
+  principalPaid: number;
+  interestPaid: number;
+  currency: "INR" | "USD";
+  amountInBase: number;
+  paymentDate: string;
+  notes: string | null;
+}
+
+export interface DebtItem {
+  id: string;
+  platformName: string;
+  loanType: "TERM_LOAN" | "CREDIT_LINE" | "REVENUE_BASED" | "VENTURE_DEBT" | "BNPL" | "OTHER";
+  principalAmount: number;
+  remainingBalance: number;
+  currency: "INR" | "USD";
+  interestRate: number;
+  monthlyEmi: number;
+  repaymentFrequency: "MONTHLY" | "WEEKLY" | "QUARTERLY";
+  startDate: string;
+  endDate: string;
+  nextDueDate: string;
+  status: "ACTIVE" | "PAUSED" | "PAID_OFF";
+  notes: string | null;
+  repayments: DebtRepaymentItem[];
+}
+
 export interface AuditLogItem {
   id: string;
   action: string;
@@ -97,6 +127,10 @@ export interface DashboardData {
     missingReceiptsCount: number;
     flaggedAnomaliesCount: number;
     activeSaasMonthly: number;
+    totalDebtRemaining: number;
+    activeDebtPlatforms: number;
+    monthlyDebtService: number;
+    nextDebtDueDate: string | null;
   };
   monthlyTrend: Array<{
     label: string;
@@ -108,6 +142,7 @@ export interface DashboardData {
   directorSpendSummary: CompanyUser[];
   budgets: DepartmentBudget[];
   subscriptions: SaasSubscription[];
+  debts: DebtItem[];
   expenses: ExpenseItem[];
   auditLogs: AuditLogItem[];
   users: CompanyUser[];

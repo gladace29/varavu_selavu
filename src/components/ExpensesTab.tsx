@@ -150,16 +150,16 @@ export default function ExpensesTab({
 
   return (
     <div className="space-y-4">
-      <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+      <Card className="p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          <div className="relative w-full sm:w-52">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2" />
             <Input
               type="text"
               placeholder="Search vendor or category..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 w-52 py-1.5"
+              className="pl-9 w-full py-1.5"
             />
           </div>
 
@@ -170,7 +170,7 @@ export default function ExpensesTab({
                 e.target.value as "ALL" | "COMPANY_MONEY" | "REIMBURSABLE"
               )
             }
-            className="w-auto py-1.5"
+            className="w-full sm:w-auto py-1.5"
           >
             <option value="ALL">All Funding Sources</option>
             <option value="COMPANY_MONEY">Company Money Only</option>
@@ -180,7 +180,7 @@ export default function ExpensesTab({
           <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-auto py-1.5"
+            className="w-full sm:w-auto py-1.5"
           >
             <option value="ALL">All Statuses</option>
             <option value="PENDING">Pending Approval</option>
@@ -192,7 +192,7 @@ export default function ExpensesTab({
           <Select
             value={userFilter}
             onChange={(e) => setUserFilter(e.target.value)}
-            className="w-auto py-1.5"
+            className="w-full sm:w-auto py-1.5"
           >
             <option value="ALL">All Directors &amp; Members</option>
             {data.users.map((u) => (
@@ -203,7 +203,7 @@ export default function ExpensesTab({
           </Select>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
           <Button
             variant="outline"
             onClick={exportCsv}
