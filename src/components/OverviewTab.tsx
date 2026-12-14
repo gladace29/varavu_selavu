@@ -24,7 +24,7 @@ import { RoleBadge } from "./ui/Badges";
 
 interface OverviewTabProps {
   data: DashboardData;
-  onNavigate: (tab: "overview" | "expenses" | "team" | "saas") => void;
+  onNavigate: (tab: "overview" | "expenses" | "team" | "saas" | "debt") => void;
   onOpenNewExpense: () => void;
 }
 
@@ -94,7 +94,11 @@ export default function OverviewTab({
               ? `+${formatMoney(Math.abs(metrics.netBurnMonthly), curr)} (Profitable)`
               : formatMoney(metrics.netBurnMonthly, curr)
           }
-          subtext={`Gross Burn: ${formatMoney(metrics.grossBurnMonthly, curr)}`}
+          subtext={
+            metrics.monthlyDebtService > 0
+              ? `Gross Burn: ${formatMoney(metrics.grossBurnMonthly, curr)} (incl. ${formatMoney(metrics.monthlyDebtService, curr)} EMI)`
+              : `Gross Burn: ${formatMoney(metrics.grossBurnMonthly, curr)}`
+          }
           icon={<Flame className="w-4 h-4 text-rose-500" />}
         />
 

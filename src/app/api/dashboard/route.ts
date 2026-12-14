@@ -12,7 +12,7 @@ export async function GET() {
   const companyId = user.companyId;
   const company = user.company;
 
-  const [users, budgets, subscriptions, expenses, cashTransactions, auditLogs] =
+  const [users, budgets, subscriptions, debts, expenses, cashTransactions, auditLogs] =
     await Promise.all([
       prisma.user.findMany({
         where: { companyId },
@@ -37,6 +37,15 @@ export async function GET() {
         where: { companyId },
         include: { department: true },
         orderBy: { nextRenewalDate: "asc" },
+      }),
+      prisma.debt.findMany({
+        where: { companyId },
+        include: {
+          repayments: {
+            orderBy: { paymentDate: "desc" },
+          },
+        },
+        orderBy: [{ status: "asc" }, { nextDueDate: "asc" }],
       }),
       prisma.expense.findMany({
         where: { companyId },
@@ -67,10 +76,49 @@ export async function GET() {
     (e) => new Date(e.expenseDate) >= thirtyDaysAgo
   );
 
-  const grossBurnMonthly = recent30dExpenses.reduce(
-    (sum, e) => sum + e.amountInBase,
-    0
-  );
+  // Debt & Loan obligations
+  const activeDebts = debts.filter((d) => d.status === "ACTIVE");
+  const totalDebtRemaining = debts
+    .filter((d) => d.status !== "PAID_OFF")
+    .reduce(
+      (sum, d) =>
+        sum +
+        convertToBase(
+          d.remainingBalance,
+          d.currency,
+          company.baseCurrency,
+          company.exchangeRateUsdToInr
+        ),
+      0
+    );
+
+  const monthlyDebtService = activeDebts.reduce((sum, d) => {
+    const baseEmi = convertToBase(
+      d.monthlyEmi,
+      d.currency,
+      company.baseCurrency,
+      company.exchangeRateUsdToInr
+    );
+    if (d.repaymentFrequency === "WEEKLY") return sum + baseEmi * 4.33;
+    if (d.repaymentFrequency === "QUARTERLY") return sum + baseEmi / 3;
+    return sum + baseEmi;
+  }, 0);
+
+  const activeDebtPlatforms = new Set(
+    activeDebts.map((d) => d.platformName.toLowerCase())
+  ).size;
+
+  const nextDebtDueDate =
+    activeDebts.length > 0
+      ? activeDebts
+          .map((d) => new Date(d.nextDueDate))
+          .sort((a, b) => a.getTime() - b.getTime())[0]
+          .toISOString()
+      : null;
+
+  const grossBurnMonthly =
+    recent30dExpenses.reduce((sum, e) => sum + e.amountInBase, 0) +
+    Math.round(monthlyDebtService);
   const netBurnMonthly = grossBurnMonthly - company.monthlyRevenue;
   const runwayMonths =
     netBurnMonthly > 0
@@ -211,12 +259,17 @@ export async function GET() {
       missingReceiptsCount,
       flaggedAnomaliesCount,
       activeSaasMonthly: Math.round(activeSaasMonthly),
+      totalDebtRemaining: Math.round(totalDebtRemaining),
+      activeDebtPlatforms,
+      monthlyDebtService: Math.round(monthlyDebtService),
+      nextDebtDueDate,
     },
     monthlyTrend: Array.from(monthlyMap.values()),
     categoryBreakdown,
     directorSpendSummary,
     budgets: budgetSummary,
     subscriptions,
+    debts,
     expenses,
     cashTransactions,
     auditLogs,

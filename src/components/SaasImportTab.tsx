@@ -149,7 +149,7 @@ export default function SaasImportTab({
                 placeholder="SaaS Vendor (e.g. Notion)"
                 value={vendorName}
                 onChange={(e) => setVendorName(e.target.value)}
-                className="w-40 py-1.5"
+                className="w-full sm:w-40 py-1.5"
               />
               <Input
                 type="number"
@@ -157,14 +157,14 @@ export default function SaasImportTab({
                 placeholder="Amount"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-24 py-1.5"
+                className="w-full sm:w-24 py-1.5"
               />
               <Select
                 value={subCurrency}
                 onChange={(e) =>
                   setSubCurrency(e.target.value as "USD" | "INR")
                 }
-                className="w-auto py-1.5"
+                className="w-full sm:w-auto py-1.5"
               >
                 <option value="USD">USD</option>
                 <option value="INR">INR</option>
@@ -174,7 +174,7 @@ export default function SaasImportTab({
                 onChange={(e) =>
                   setBillingCycle(e.target.value as "MONTHLY" | "YEARLY")
                 }
-                className="w-auto py-1.5"
+                className="w-full sm:w-auto py-1.5"
               >
                 <option value="MONTHLY">Monthly</option>
                 <option value="YEARLY">Yearly</option>
@@ -184,9 +184,9 @@ export default function SaasImportTab({
                 placeholder="Seats"
                 value={seatsCount}
                 onChange={(e) => setSeatsCount(e.target.value)}
-                className="w-16 py-1.5"
+                className="w-full sm:w-16 py-1.5"
               />
-              <Button type="submit" variant="indigo" className="py-1.5">
+              <Button type="submit" variant="indigo" className="w-full sm:w-auto py-1.5">
                 <Plus className="w-3.5 h-3.5" />
                 Add SaaS
               </Button>

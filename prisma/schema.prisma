@@ -23,6 +23,8 @@ model Company {
   subscriptions     SaasSubscription[]
   expenses          Expense[]
   cashTransactions  CashTransaction[]
+  debts             Debt[]
+  debtRepayments    DebtRepayment[]
   auditLogs         AuditLog[]
 }
 
@@ -119,6 +121,45 @@ model CashTransaction {
   amountInBase Float
   date         DateTime @default(now())
   createdAt    DateTime @default(now())
+}
+
+model Debt {
+  id                 String          @id @default(cuid())
+  companyId          String
+  company            Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  platformName       String
+  loanType           String          @default("TERM_LOAN") // TERM_LOAN | CREDIT_LINE | REVENUE_BASED | VENTURE_DEBT | BNPL | OTHER
+  principalAmount    Float
+  remainingBalance   Float
+  currency           String          @default("INR")
+  interestRate       Float           @default(0)
+  monthlyEmi         Float
+  repaymentFrequency String          @default("MONTHLY") // MONTHLY | WEEKLY | QUARTERLY
+  startDate          DateTime
+  endDate            DateTime
+  nextDueDate        DateTime
+  status             String          @default("ACTIVE") // ACTIVE | PAUSED | PAID_OFF
+  notes              String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  repayments DebtRepayment[]
+}
+
+model DebtRepayment {
+  id            String   @id @default(cuid())
+  debtId        String
+  debt          Debt     @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  companyId     String
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  amount        Float
+  principalPaid Float    @default(0)
+  interestPaid  Float    @default(0)
+  currency      String   @default("INR")
+  amountInBase  Float
+  paymentDate   DateTime @default(now())
+  notes         String?
+  createdAt     DateTime @default(now())
 }
 
 model AuditLog {
